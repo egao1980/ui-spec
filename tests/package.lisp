@@ -1,6 +1,6 @@
 (defpackage #:ui-spec/tests
   (:use #:cl #:rove #:ui-spec)
-  (:local-nicknames (#:views #:ui-spec.views))
+  (:local-nicknames (#:views #:ui-spec.views) (#:model #:ui-spec.wire-model) (#:wired #:ui-spec.wire))
   (:import-from #:spec-protocol
                 #:find-spec #:spec-equal #:map-get #:seq-elements #:set-elements #:check-invariants
                 #:*check-invariants*

@@ -14,4 +14,8 @@
 ui-protocol run and its scripted views.")
   (:export #:headless-driver #:make-headless-driver
            #:driver-run #:driver-view #:driver-stop
+           ;; the view operations of a HEADLESS-DRIVER: a subclass gives its own
+           #:driver-attach #:driver-drop #:driver-return #:driver-close #:driver-fire #:driver-resend
+           #:driver-view-commit #:driver-view-tree #:driver-view-frames #:driver-view-outbox
+           #:driver-view-results #:driver-settle
            #:views-driver #:make-views-driver))

@@ -101,4 +101,5 @@
   "Rewrite tests/fixtures: the golden files and the ITF traces the replay tests read.
 regression-* traces are pinned evidence of divergences; they are kept."
   (freeze-run-fixtures)
-  (freeze-views-fixtures))
+  (freeze-views-fixtures)
+  (freeze-wire-fixtures))

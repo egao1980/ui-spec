@@ -129,13 +129,14 @@ DRIVER's current replay, or NIL."
   (let ((replay (driver-replay driver)))
     (and replay (first-view replay id))))
 
-(defun driver-stop (driver)
-  "Stop the run of DRIVER's current replay and forget the replay. Returns NIL; does
-nothing without a run. Call it on the thread that called MBT-INIT."
-  (let ((replay (shiftf (driver-replay driver) nil)))
-    (when (and replay (ui:ui-run-live-p (replay-run replay)))
-      (ui:ui-stop (replay-run replay))))
-  nil)
+(defgeneric driver-stop (driver)
+  (:documentation "Stop the run of DRIVER's current replay and forget the replay. Returns NIL; does
+nothing without a run. Call it on the thread that called MBT-INIT.")
+  (:method ((driver headless-driver))
+    (let ((replay (shiftf (driver-replay driver) nil)))
+      (when (and replay (ui:ui-run-live-p (replay-run replay)))
+        (ui:ui-stop (replay-run replay))))
+    nil))
 
 (defmethod mbt:mbt-init ((driver headless-driver) state)
   (declare (ignore state))
@@ -166,17 +167,78 @@ nothing without a run. Call it on the thread that called MBT-INIT."
              :message (format nil "headless driver: ~a on view ~s, which never attached"
                               action id))))
 
-(defun node-key-path (view)
+(defun node-key-path (driver view)
   "The key path of the node with the handler, in VIEW's own tree."
   (destructuring-bind (&optional class key props children)
-      (first (hl:headless-view-snapshot view))
+      (first (driver-view-tree driver view))
     (declare (ignore class props))
     (let ((node (find 'ui:button children :key #'first)))
       (unless node
         (error 'sp:spec-error
-               :message (format nil "headless driver: view ~s shows no node to fire at"
-                                (hl:headless-view-id view))))
+               :message (format nil "headless driver: ~s shows no node to fire at" view)))
       (list key (second node)))))
+
+(defgeneric driver-attach (driver run id)
+  (:documentation "Attach a view to RUN under ID. Returns the view, an object the other generic
+functions of DRIVER take. A UI-ERROR when the run refuses it.")
+  (:method ((driver headless-driver) run id)
+    (hl:make-headless-view run :id id)))
+
+(defgeneric driver-drop (driver view)
+  (:documentation "The link of VIEW drops.")
+  (:method ((driver headless-driver) view)
+    (hl:headless-view-drop view)))
+
+(defgeneric driver-return (driver view)
+  (:documentation "VIEW's link is back: it takes its frame and sends its outbox. Returns the results
+of the outbox, in order; refused ones when the run gave the view up.")
+  (:method ((driver headless-driver) view)
+    (hl:headless-view-return view)))
+
+(defgeneric driver-close (driver view)
+  (:documentation "VIEW is closed for good.")
+  (:method ((driver headless-driver) view)
+    (hl:headless-view-close view)))
+
+(defgeneric driver-fire (driver view key-path event &rest payload)
+  (:documentation "A person makes EVENT with PAYLOAD at KEY-PATH of VIEW. Returns the result.")
+  (:method ((driver headless-driver) view key-path event &rest payload)
+    (apply #'hl:headless-view-fire view key-path event payload)))
+
+(defgeneric driver-resend (driver view id)
+  (:documentation "VIEW sends its event ID again. Returns the result it gets.")
+  (:method ((driver headless-driver) view id)
+    (hl:headless-view-resend view id)))
+
+(defgeneric driver-view-commit (driver view)
+  (:documentation "The commit VIEW has.")
+  (:method ((driver headless-driver) view)
+    (hl:headless-view-commit view)))
+
+(defgeneric driver-view-tree (driver view)
+  (:documentation "VIEW's own tree, in the shape of STACK-UI-HEADLESS:UI-SNAPSHOT.")
+  (:method ((driver headless-driver) view)
+    (hl:headless-view-snapshot view)))
+
+(defgeneric driver-view-frames (driver view)
+  (:documentation "The frames VIEW took, oldest first, (kind ops commit) each.")
+  (:method ((driver headless-driver) view)
+    (hl:headless-view-frames view)))
+
+(defgeneric driver-view-outbox (driver view)
+  (:documentation "The events that wait for VIEW's link, in order, plists with :ID.")
+  (:method ((driver headless-driver) view)
+    (hl:headless-view-outbox view)))
+
+(defgeneric driver-view-results (driver view)
+  (:documentation "The results VIEW holds, oldest first, plists as UI-DELIVER returns them.")
+  (:method ((driver headless-driver) view)
+    (hl:headless-view-results view)))
+
+(defgeneric driver-settle (driver run)
+  (:documentation "Run the batch an action left, and let every view take what it is sent.")
+  (:method ((driver headless-driver) run)
+    (hl:ui-step run)))
 
 (defun next-event (replay id)
   "The id of the event view ID fires next: one more than the events it fired."
@@ -184,44 +246,44 @@ nothing without a run. Call it on the thread that called MBT-INIT."
                   (first (push (cons id 0) (replay-fired replay))))))
     (incf (cdr cell))))
 
-(defun attach-first (replay id)
-  (let ((view (hl:make-headless-view (replay-run replay) :id id)))
+(defun attach-first (driver replay id)
+  (let ((view (driver-attach driver (replay-run replay) id)))
     (push (list id view) (replay-views replay))))
 
-(defun attach-again (replay action id)
+(defun attach-again (driver replay action id)
   "A given-up id attaches again. The run refusing it (a UI-ERROR) is the contract; a
 second scripted view is kept after the first, which stays the one that acts."
   (let ((cell (or (assoc id (replay-views replay) :test #'equal)
                   (error 'sp:spec-error
                          :message (format nil "headless driver: ~a on view ~s, which never attached"
                                           action id)))))
-    (handler-case (hl:make-headless-view (replay-run replay) :id id)
+    (handler-case (driver-attach driver (replay-run replay) id)
       (ui:ui-error (refusal)
         (push (cons id refusal) (replay-refusals replay)))
       (:no-error (view)
         (setf (cdr cell) (append (cdr cell) (list view)))))))
 
-(defun perform (replay action picks)
-  "Do ACTION on the run or on a scripted view. Returns the results it was answered,
-as the script gave them. An action the driver does not know is a SPEC-ERROR."
+(defun perform (driver replay action picks)
+  "Do ACTION on the run or on a view. Returns the results it was answered, as the view
+gave them. An action the driver does not know is a SPEC-ERROR."
   (let ((run (replay-run replay))
         (v (pick picks :v)))
     (flet ((view () (acting-view replay action v))
            (none (&rest values) (declare (ignore values)) '()))
-      (cond ((string= action "attachView") (none (attach-first replay v)))
-            ((string= action "dropView") (none (hl:headless-view-drop (view))))
-            ((string= action "returnView") (hl:headless-view-return (view)))
-            ((string= action "closeView") (none (hl:headless-view-close (view))))
+      (cond ((string= action "attachView") (none (attach-first driver replay v)))
+            ((string= action "dropView") (none (driver-drop driver (view))))
+            ((string= action "returnView") (driver-return driver (view)))
+            ((string= action "closeView") (none (driver-close driver (view))))
             ((string= action "fireEvent")
              (let ((view (view)))
-               (list (hl:headless-view-fire view (node-key-path view) :click
-                                            (next-event replay v)))))
+               (list (driver-fire driver view (node-key-path driver view) :click
+                                  (next-event replay v)))))
             ((string= action "resendEvent")
-             (list (hl:headless-view-resend (view) (pick picks :id))))
+             (list (driver-resend driver (view) (pick picks :id))))
             ((string= action "expireAway")
              (none (hl:ui-advance run (ui:ui-run-away-timeout run))))
             ((or (string= action "reattachView") (string= action "reattachFresh"))
-             (none (attach-again replay action v)))
+             (none (attach-again driver replay action v)))
             ((string= action "commitPlain") (none (ui:ui-send :commit-plain run)))
             ((string= action "commitHandler") (none (ui:ui-send :commit-handler run)))
             ((string= action "commitRemount") (none (ui:ui-send :commit-remount run)))
@@ -245,18 +307,18 @@ the model has no name for stays itself, so it differs from every model value."
                   (t reason)))
       (t status))))
 
-(defun frame-marks (replay)
+(defun frame-marks (driver replay)
   "(view . frames received so far) for the first views of REPLAY."
-  (loop for view in (first-views replay)
-        collect (cons view (length (hl:headless-view-frames view)))))
+  (mapcar (lambda (view) (cons view (length (driver-view-frames driver view))))
+          (first-views replay)))
 
-(defun frame-answer (replay marks)
+(defun frame-answer (driver replay marks)
   "The frame the first views of REPLAY received since MARKS, in the model's names:
 none, one with ops, one with the tree. Anything else is the kinds as received."
   (let ((kinds (loop for view in (first-views replay)
                      append (mapcar #'first
                                     (nthcdr (or (cdr (assoc view marks)) 0)
-                                            (hl:headless-view-frames view))))))
+                                            (driver-view-frames driver view))))))
     (cond ((null kinds) :no-frame)
           ((rest kinds) (apply #'sp:make-seq kinds))
           (t (case (first kinds)
@@ -266,38 +328,38 @@ none, one with ops, one with the tree. Anything else is the kinds as received."
 
 ;;; ---- The tree comparison ----
 
-(defun check-trees (replay action state)
-  "Every scripted view on the run's commit shows the run's tree. A difference is a
+(defun check-trees (driver replay action state)
+  "Every view on the run's commit shows the run's tree. A difference is a
 SPEC-CONFORMANCE-DIVERGENCE on the variable tree, with the restart CONTINUE."
   (let* ((run (replay-run replay))
          (commit (ui:ui-run-commit run))
          (tree (hl:ui-snapshot run)))
-    (dolist (view (all-views replay))
-      (when (eql commit (hl:headless-view-commit view))
-        (let ((own (hl:headless-view-snapshot view))
-              (id (hl:headless-view-id view)))
-          (unless (equal tree own)
-            (restart-case
-                (error 'sp:spec-conformance-divergence
-                       :step-index (itf:state-index state)
-                       :action action
-                       :variable "tree"
-                       :expected (list :view id :commit commit :tree tree)
-                       :actual (list :view id :commit commit :tree own))
-              (continue ()
-                :report "Ignore this view's tree and keep replaying."
-                nil))))))))
+    (loop for (id . views) in (replay-views replay)
+          do (dolist (view views)
+               (when (eql commit (driver-view-commit driver view))
+                 (let ((own (driver-view-tree driver view)))
+                   (unless (equal tree own)
+                     (restart-case
+                         (error 'sp:spec-conformance-divergence
+                                :step-index (itf:state-index state)
+                                :action action
+                                :variable "tree"
+                                :expected (list :view id :commit commit :tree tree)
+                                :actual (list :view id :commit commit :tree own))
+                       (continue ()
+                         :report "Ignore this view's tree and keep replaying."
+                         nil)))))))))
 
 (defmethod mbt:mbt-apply ((driver headless-driver) (replay replay) action picks state)
-  (let ((marks (frame-marks replay)))
+  (let ((marks (frame-marks driver replay)))
     (setf (replay-last-results replay) '()
           (replay-last-frame replay) :no-frame)
-    (let ((results (perform replay action picks)))
+    (let ((results (perform driver replay action picks)))
       ;; read before the batch: the frames of a commit are not an answer
       (setf (replay-last-results replay) (mapcar #'result-status results)
-            (replay-last-frame replay) (frame-answer replay marks))))
-  (hl:ui-step (replay-run replay))
-  (check-trees replay action state)
+            (replay-last-frame replay) (frame-answer driver replay marks))))
+  (driver-settle driver (replay-run replay))
+  (check-trees driver replay action state)
   replay)
 
 ;;; ---- Observation ----
@@ -306,9 +368,9 @@ SPEC-CONFORMANCE-DIVERGENCE on the variable tree, with the restart CONTINUE."
   "The map view id -> (FUNCTION id), total over the instance's views."
   (apply #'sp:make-map (mapcar (lambda (id) (cons id (funcall function id))) (view-ids))))
 
-(defun view-results (view)
+(defun view-results (driver view)
   "The map event id -> the first result VIEW got for it; :NO-RESULT without one."
-  (let ((results (and view (hl:headless-view-results view))))
+  (let ((results (and view (driver-view-results driver view))))
     (apply #'sp:make-map
            (mapcar (lambda (id)
                      (let ((result (find id results :key (lambda (r) (getf r :id)))))
@@ -321,18 +383,18 @@ SPEC-CONFORMANCE-DIVERGENCE on the variable tree, with the restart CONTINUE."
          (log (reverse (desk-log model))))
     (flet ((of-view (id function default)
              (let ((view (first-view replay id)))
-               (if view (funcall function view) default))))
+               (if view (funcall function driver view) default))))
       (list (cons "commit" (ui:ui-run-commit run))
             (cons "pending" (desk-pending model))
             (cons "cancels" (desk-cancels model))
             (cons "link" (view-map (lambda (id) (ui:ui-view-link run id))))
-            (cons "viewCommit" (view-map (lambda (id) (of-view id #'hl:headless-view-commit 0))))
+            (cons "viewCommit" (view-map (lambda (id) (of-view id #'driver-view-commit 0))))
             (cons "outbox"
                   (view-map (lambda (id)
                               (apply #'sp:make-seq
                                      (mapcar (lambda (event) (getf event :id))
-                                             (of-view id #'hl:headless-view-outbox '()))))))
-            (cons "results" (view-map (lambda (id) (view-results (first-view replay id)))))
+                                             (of-view id #'driver-view-outbox '()))))))
+            (cons "results" (view-map (lambda (id) (view-results driver (first-view replay id)))))
             (cons "applied"
                   (view-map (lambda (id)
                               (apply #'sp:make-seq

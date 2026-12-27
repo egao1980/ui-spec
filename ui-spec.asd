@@ -9,7 +9,9 @@
   :components ((:file "package")
                (:file "model")
                (:file "views-package")
-               (:file "views-model"))
+               (:file "views-model")
+               (:file "wire-package")
+               (:file "wire-model"))
   :in-order-to ((test-op (test-op "ui-spec/tests"))))
 
 (defsystem "ui-spec/headless"
@@ -32,7 +34,10 @@
   :serial t
   :pathname "wire"
   :components ((:file "package")
-               (:file "driver")))
+               (:file "hose")
+               (:file "driver")
+               (:file "message-driver")
+               (:file "message-replay")))
 
 (defsystem "ui-spec/tests"
   :depends-on ("ui-spec" "ui-spec/headless" "ui-spec/wire"
@@ -46,7 +51,8 @@
                (:file "model-test")
                (:file "quint-test")
                (:file "headless-test")
-               (:file "views-test"))
+               (:file "views-test")
+               (:file "wire-test"))
   :perform (test-op (o c)
                     ;; RUN-SUITE, not RUN: ROVE:RUN calls LOAD-SYSTEM, a recursive OPERATE
                     ;; inside this perform. TEST-OP already loaded the system.
