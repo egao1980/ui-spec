@@ -1,6 +1,7 @@
 (defpackage #:ui-spec/tests
   (:use #:cl #:rove #:ui-spec)
-  (:local-nicknames (#:views #:ui-spec.views) (#:model #:ui-spec.wire-model) (#:wired #:ui-spec.wire))
+  (:local-nicknames (#:views #:ui-spec.views) (#:model #:ui-spec.wire-model) (#:drops #:ui-spec.drops)
+                    (#:wired #:ui-spec.wire))
   (:import-from #:spec-protocol
                 #:find-spec #:spec-equal #:map-get #:seq-elements #:set-elements #:check-invariants
                 #:*check-invariants*
@@ -13,7 +14,7 @@
   (:import-from #:spec-backend-quint #:quint-available-p #:quint-version #:use-quint-backend)
   (:import-from #:ui-spec.headless
                 #:headless-driver #:make-headless-driver #:driver-run #:driver-view #:driver-stop
-                #:make-views-driver))
+                #:make-views-driver #:make-drops-driver))
 (in-package #:ui-spec/tests)
 
 ;;; The contract of slice UM (cl-stack docs/capabilities/ui.md, "UM contract").

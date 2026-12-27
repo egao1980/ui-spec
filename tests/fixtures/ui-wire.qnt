@@ -751,12 +751,9 @@ module UiWire {
     fault' = f,
   }
   action faultyInit = {
-    nondet f = Set(WatermarkIgnored, ForgetsUnacked, ReplaysToNewRun, SeenEarly, OutboxDropped, GapApplied, AsksAgain, SecretTold).oneOf()
+    nondet f = Set(WatermarkIgnored, ForgetsUnacked, ReplaysToNewRun, SeenEarly, OutboxDropped, GapApplied, AsksAgain, SecretTold, CountsFromHanded).oneOf()
     startWith(f)
   }
-  /// ui-wire 0.9.0: for a view that says no commit and acknowledged none, the run counts from the
-  /// last frame it sent. The view may never have got it, and has to ask.
-  action asBuiltInit = startWith(CountsFromHanded)
   action step = {
     nondet i = 1.to(maxEvents).oneOf()
     any {

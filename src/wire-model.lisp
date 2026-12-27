@@ -31,13 +31,11 @@
   '((:watermark-ignored . at-most-once) (:forgets-unacked . at-most-once)
     (:replays-to-new-run . at-most-once) (:seen-early . no-early-seen)
     (:outbox-dropped . quiet-is-settled) (:gap-applied . same-commit-same-tree)
-    (:asks-again . asks-once) (:secret-told . no-secret-on-the-wire))
-  "Fault -> the invariant that catches it.")
-
-(defparameter *as-built*
-  '((:counts-from-handed . counts-from-what-it-has))
-  "Where ui-wire 0.9.0 leaves the contract: what it does -> the invariant that breaks. AS-BUILT-INIT
-is the model that does so too.")
+    (:asks-again . asks-once) (:secret-told . no-secret-on-the-wire)
+    (:counts-from-handed . counts-from-what-it-has))
+  "Fault -> the invariant that catches it. :COUNTS-FROM-HANDED is what ui-wire did before 0.11.0
+(ui-wire#29): for a view that says no commit and acknowledged none, the run counted from the last
+frame it sent, which the view may never have got.")
 
 (defparameter *scenarios*
   '((:acked . "not(sawAcked)") (:repeated . "not(sawRepeated)") (:gap . "not(sawGap)")
@@ -110,7 +108,7 @@ is the model that does so too.")
   (var acked int)
   (var acked-commit int)
   (var judged-to int "The highest event id of the view the run judged: what a frame's SEEN says. No watermark raises it.")
-  (var handed int "The commit of the last frame the run gave the channel. The contract has no use for it: see AS-BUILT-INIT.")
+  (var handed int "The commit of the last frame the run gave the channel. Only the fault :COUNTS-FROM-HANDED has a use for it.")
   (var memory (map int verdict))
   ;; the channel
   (var to-run (list message))
@@ -586,13 +584,9 @@ from another commit do not fit it."
                  fault f))
    (action faulty-init
            (nondet (f (one-of (set :watermark-ignored :forgets-unacked :replays-to-new-run :seen-early
-                                   :outbox-dropped :gap-applied :asks-again :secret-told)))
+                                   :outbox-dropped :gap-applied :asks-again :secret-told
+                                   :counts-from-handed)))
                    (start-with f)))
-   (action as-built-init
-           "ui-wire 0.9.0: for a view that says no commit and acknowledged none, the run counts from the
-last frame it sent. The view may never have got it, and has to ask."
-           (start-with :counts-from-handed))
-
    (action step
      (nondet (i (one-of (to 1 max-events)))
        (any connect cut lose-frame pump-run pump-view (fire i) (resend i) forget

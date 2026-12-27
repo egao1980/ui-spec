@@ -80,8 +80,8 @@
 
 (defun freeze-hunted (prefix spec faults scenarios away
                       &key (max-steps 16) (max-samples 20000) (scenario-init "init"))
-  "Freeze a trace PREFIX-scenario-<name> per entry of SCENARIOS and PREFIX-fault-<name> per
-entry of FAULTS; those in AWAY are looked for with the step AWAY-STEP."
+  "Freeze a trace PREFIX-scenario-<name> per entry of SCENARIOS, from SCENARIO-INIT, and
+PREFIX-fault-<name> per entry of FAULTS; those in AWAY are looked for with the step AWAY-STEP."
   (flet ((hunt (kind name invariant init)
            (let ((r (apply #'spec-protocol:simulate spec
                            :init init :invariants (list invariant)

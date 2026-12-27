@@ -23,4 +23,4 @@ return to a new run (cl-stack docs/capabilities/ui.md, \"UW contract\").")
    ;; invariants
    #:at-most-once #:no-early-seen #:quiet-is-settled #:no-secret-on-the-wire #:asks-once
    #:same-commit-same-tree
-   #:*invariants* #:*faults* #:*scenarios* #:*away* #:in-order #:uw-handed #:as-built-init #:*as-built* #:counts-from-what-it-has #:uw-judged-to))
+   #:*invariants* #:*faults* #:*scenarios* #:*away* #:in-order #:uw-handed #:counts-from-what-it-has #:uw-judged-to))
