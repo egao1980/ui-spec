@@ -11,7 +11,9 @@
                (:file "views-package")
                (:file "views-model")
                (:file "wire-package")
-               (:file "wire-model"))
+               (:file "wire-model")
+               (:file "drops-package")
+               (:file "drops-model"))
   :in-order-to ((test-op (test-op "ui-spec/tests"))))
 
 (defsystem "ui-spec/headless"
@@ -24,7 +26,8 @@
   :pathname "headless"
   :components ((:file "package")
                (:file "driver")
-               (:file "views-driver")))
+               (:file "views-driver")
+               (:file "drops-driver")))
 
 (defsystem "ui-spec/wire"
   :description "spec-protocol.mbt drivers replaying ui-spec traces over ui-wire: a wire view and an endpoint on a channel that can lose messages"
@@ -36,6 +39,7 @@
   :components ((:file "package")
                (:file "hose")
                (:file "driver")
+               (:file "drops-driver")
                (:file "message-driver")
                (:file "message-replay")))
 
@@ -52,7 +56,8 @@
                (:file "quint-test")
                (:file "headless-test")
                (:file "views-test")
-               (:file "wire-test"))
+               (:file "wire-test")
+               (:file "drops-test"))
   :perform (test-op (o c)
                     ;; RUN-SUITE, not RUN: ROVE:RUN calls LOAD-SYSTEM, a recursive OPERATE
                     ;; inside this perform. TEST-OP already loaded the system.

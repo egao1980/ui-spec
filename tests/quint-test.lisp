@@ -102,4 +102,5 @@
 regression-* traces are pinned evidence of divergences; they are kept."
   (freeze-run-fixtures)
   (freeze-views-fixtures)
-  (freeze-wire-fixtures))
+  (freeze-wire-fixtures)
+  (freeze-drops-fixtures))

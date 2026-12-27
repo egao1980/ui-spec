@@ -178,11 +178,17 @@ nothing without a run. Call it on the thread that called MBT-INIT.")
                :message (format nil "headless driver: ~s shows no node to fire at" view)))
       (list key (second node)))))
 
+(defgeneric driver-view-options (driver id)
+  (:documentation "What the view ID is attached with: a plist of :CLASS, :ROOT and :PRINCIPAL.")
+  (:method ((driver headless-driver) id)
+    (declare (ignore id))
+    '()))
+
 (defgeneric driver-attach (driver run id)
-  (:documentation "Attach a view to RUN under ID. Returns the view, an object the other generic
-functions of DRIVER take. A UI-ERROR when the run refuses it.")
+  (:documentation "Attach a view to RUN under ID, with the DRIVER-VIEW-OPTIONS. Returns the view, an object
+the other generic functions of DRIVER take. A UI-ERROR when the run refuses it.")
   (:method ((driver headless-driver) run id)
-    (hl:make-headless-view run :id id)))
+    (apply #'hl:make-headless-view run :id id (driver-view-options driver id))))
 
 (defgeneric driver-drop (driver view)
   (:documentation "The link of VIEW drops.")

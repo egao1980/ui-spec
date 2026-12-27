@@ -11,9 +11,9 @@
 ;;;   sent. That refusal is the answer to each event that waited.
 
 (define-condition not-on-the-wire (sp:spec-error) ()
-  (:documentation "A trace of UI-RUN-MODEL has a step that no view behind a channel can take: a view
-without a link sends an event again. In one image it can, and is connected by it. What came
-before the step conformed."))
+  (:documentation "A trace has a step that no view behind a channel can take: a view without a link
+sends an event again (UI-SPEC:UI-RUN-MODEL), or a drop names a node the view does not show
+(UI-SPEC.DROPS:UI-DROPS-MODEL). In one image it can. What came before the step conformed."))
 
 (defclass wire-driver (driver:headless-driver)
   ((endpoint :initform nil :accessor driver-endpoint
@@ -64,7 +64,7 @@ before the step conformed."))
   (eq :detached (wire:wire-view-link (client-view client))))
 
 (defmethod driver:driver-attach ((driver wire-driver) run id)
-  (let ((client (make-instance 'client :view (wire:make-wire-view :id id) :id id :run run)))
+  (let ((client (make-instance 'client :view (apply #'wire:make-wire-view :id id (driver:driver-view-options driver id)) :id id :run run)))
     (unless (dial driver client)
       (error 'ui:ui-error :message (format nil "the wire refused the view ~s" id)))
     (push client (driver-clients driver))
