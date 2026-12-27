@@ -34,7 +34,7 @@ module UiRun {
   /// UD events 2, D9: an id the run remembers gets that result and is not applied again.
   def deliverOne(acc: Delivery, made: (int -> int), id: int): Delivery = (if ((acc.remembered.get(id) != NoResult)) acc.with("out", acc.out.append(acc.remembered.get(id))) else {
     val s = judge(made.get(id))
-    { remembered: acc.remembered.set(id, s), applied: (if ((s == Applied)) acc.applied.append(id) else acc.applied), out: acc.out.append(s) }
+    { remembered: acc.remembered.put(id, s), applied: (if ((s == Applied)) acc.applied.append(id) else acc.applied), out: acc.out.append(s) }
   })
   def deliveryOf(v: int): Delivery = { remembered: remembered.get(v), applied: applied.get(v), out: [] }
   /// The run has not given the view up.
@@ -71,8 +71,8 @@ module UiRun {
     v.in(views),
     not(v.in(used)),
     used' = used.union(Set(v)),
-    link' = link.set(v, Connected),
-    viewCommit' = viewCommit.set(v, commit),
+    link' = link.put(v, Connected),
+    viewCommit' = viewCommit.put(v, commit),
     awaited' = (awaited or pending),
     lastResults' = [],
     lastFrame' = TreeFrame,
@@ -123,8 +123,8 @@ module UiRun {
     v.in(givenUp),
     not(v.in(reattached)),
     reattached' = reattached.union(Set(v)),
-    link' = link.set(v, Connected),
-    remembered' = remembered.set(v, eventIds.mapBy((i => NoResult))),
+    link' = link.put(v, Connected),
+    remembered' = remembered.put(v, eventIds.mapBy((i => NoResult))),
     lastResults' = [],
     lastFrame' = NoFrame,
     commit' = commit,
@@ -149,7 +149,7 @@ module UiRun {
     v.in(used),
     (link.get(v) == Connected),
     not(v.in(reattached)),
-    link' = link.set(v, Away),
+    link' = link.put(v, Away),
     lagging' = lagging.exclude(Set(v)),
     lastResults' = [],
     lastFrame' = NoFrame,
@@ -176,8 +176,8 @@ module UiRun {
     v.in(used),
     not(v.in(reattached)),
     if ((link.get(v) == Detached)) all {
-      outbox' = outbox.set(v, []),
-      results' = results.set(v, outbox.get(v).foldl(results.get(v), ((m, id) => m.set(id, RefusedDetached)))),
+      outbox' = outbox.put(v, []),
+      results' = results.put(v, outbox.get(v).foldl(results.get(v), ((m, id) => m.put(id, RefusedDetached)))),
       lastResults' = outbox.get(v).foldl([], ((out, id) => out.append(RefusedDetached))),
       lastFrame' = NoFrame,
       remembered' = remembered,
@@ -188,13 +188,13 @@ module UiRun {
     } else {
       val d = outbox.get(v).foldl(deliveryOf(v), ((acc, id) => deliverOne(acc, madeAt.get(v), id)))
       all {
-        link' = link.set(v, Connected),
-        viewCommit' = viewCommit.set(v, commit),
+        link' = link.put(v, Connected),
+        viewCommit' = viewCommit.put(v, commit),
         lagging' = lagging.exclude(Set(v)),
-        outbox' = outbox.set(v, []),
-        remembered' = remembered.set(v, d.remembered),
-        applied' = applied.set(v, d.applied),
-        results' = results.set(v, outbox.get(v).foldl(results.get(v), ((m, id) => m.set(id, d.remembered.get(id))))),
+        outbox' = outbox.put(v, []),
+        remembered' = remembered.put(v, d.remembered),
+        applied' = applied.put(v, d.applied),
+        results' = results.put(v, outbox.get(v).foldl(results.get(v), ((m, id) => m.put(id, d.remembered.get(id))))),
         lastResults' = d.out,
         lastFrame' = (if ((viewCommit.get(v) >= (commit - history))) OpsFrame else TreeFrame),
       }
@@ -220,26 +220,26 @@ module UiRun {
     (nextId.get(v) < maxEvents),
     {
       val id = (nextId.get(v) + 1)
-      val made = madeAt.get(v).set((nextId.get(v) + 1), viewCommit.get(v))
+      val made = madeAt.get(v).put((nextId.get(v) + 1), viewCommit.get(v))
       all {
         all {
-          nextId' = nextId.set(v, id),
-          madeAt' = madeAt.set(v, made),
+          nextId' = nextId.put(v, id),
+          madeAt' = madeAt.put(v, made),
           lastFrame' = NoFrame,
         },
         if ((link.get(v) == Connected)) all {
           {
             val d = deliverOne(deliveryOf(v), made, id)
             all {
-              remembered' = remembered.set(v, d.remembered),
-              applied' = applied.set(v, d.applied),
-              results' = results.set(v, results.get(v).set(id, d.remembered.get(id))),
+              remembered' = remembered.put(v, d.remembered),
+              applied' = applied.put(v, d.applied),
+              results' = results.put(v, results.get(v).put(id, d.remembered.get(id))),
               lastResults' = d.out,
             }
           },
           outbox' = outbox,
         } else all {
-          outbox' = outbox.set(v, outbox.get(v).append(id)),
+          outbox' = outbox.put(v, outbox.get(v).append(id)),
           lastResults' = [Queued],
           results' = results,
           applied' = applied,
@@ -277,10 +277,10 @@ module UiRun {
     } else {
       val d = deliverOne(deliveryOf(v), madeAt.get(v), id)
       all {
-        link' = link.set(v, Connected),
+        link' = link.put(v, Connected),
         lagging' = (if (((link.get(v) == Away) and (viewCommit.get(v) < commit))) lagging.union(Set(v)) else lagging),
-        remembered' = remembered.set(v, d.remembered),
-        applied' = applied.set(v, d.applied),
+        remembered' = remembered.put(v, d.remembered),
+        applied' = applied.put(v, d.applied),
         late' = (if ((v.in(givenUp) and (d.applied.length() > applied.get(v).length()))) (late + 1) else late),
         lastResults' = d.out,
         lastFrame' = NoFrame,
@@ -307,7 +307,7 @@ module UiRun {
     live(v),
     not(v.in(reattached)),
     all {
-      link' = link.set(v, Detached),
+      link' = link.put(v, Detached),
       givenUp' = givenUp.union(Set(v)),
       lagging' = lagging.exclude(Set(v)),
       lastResults' = [],
