@@ -54,12 +54,10 @@
                (ok (eq :violation (result-status r)) (format nil "~(~a~) is reached" name))))))
 
 (deftest verify-bounded-with-apalache
-  (if (uiop:os-windows-p)
-      (skip "quint 0.32.0 cannot start apalache-mc.bat (spawn EINVAL)")
-      (with-java
-        (let ((r (spec-protocol:verify 'ui-run-model :invariants *invariants* :max-steps 3)))
-          (ok (eq :ok (result-status r)) (result-stdout r))
-          (ok (eq :apalache (result-tool r)))))))
+  (with-apalache
+      (let ((r (spec-protocol:verify 'ui-run-model :invariants *invariants* :max-steps 3)))
+        (ok (eq :ok (result-status r)) (result-stdout r))
+        (ok (eq :apalache (result-tool r))))))
 
 ;;; Fixture generation (run by hand with quint installed; the tests only read the files)
 

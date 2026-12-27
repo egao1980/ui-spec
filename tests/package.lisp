@@ -9,7 +9,7 @@
                 #:divergence-step-index
                 #:result-status #:result-traces #:result-passed #:result-failed #:result-errors
                 #:result-tool #:result-stdout)
-  (:import-from #:spec-backend-quint #:quint-available-p #:java-available-p #:use-quint-backend)
+  (:import-from #:spec-backend-quint #:quint-available-p #:verify-available-p #:use-quint-backend)
   (:import-from #:ui-spec.headless
                 #:headless-driver #:make-headless-driver #:driver-run #:driver-view #:driver-stop))
 (in-package #:ui-spec/tests)
@@ -51,10 +51,10 @@
        (progn ,@body)
        (skip "quint not installed")))
 
-(defmacro with-java (&body body)
-  `(if (and (quint-available-p) (java-available-p))
+(defmacro with-apalache (&body body)
+  `(if (verify-available-p)
        (progn ,@body)
-       (skip "JAVA_HOME (JDK >= 17) not set")))
+       (skip "quint cannot run Apalache here: no quint, no JAVA_HOME (JDK >= 17), or Windows")))
 
 (defun fresh ()
   "An initialised UI-RUN-MODEL with the instance constants (views 1 and 2, history 1)."
