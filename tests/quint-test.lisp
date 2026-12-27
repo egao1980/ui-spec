@@ -66,15 +66,21 @@
         for i from 0
         do (spec-protocol.itf:write-itf tr (fixture (format nil "~a-~d.itf.json" prefix i)))))
 
-(defun freeze-fixtures ()
-  "Rewrite tests/fixtures: the golden ui-run.qnt and the ITF traces the replay tests read.
-regression-* traces are pinned evidence of divergences; they are kept."
-  (with-open-file (out (fixture "ui-run.qnt") :direction :output :if-exists :supersede
-                                              :external-format :utf-8)
-    (write-string (spec-protocol:emit 'ui-run-model) out))
+(defun write-golden (spec name)
+  (with-open-file (out (fixture name) :direction :output :if-exists :supersede
+                                      :external-format :utf-8)
+    (write-string (spec-protocol:emit spec) out)))
+
+(defun delete-fixtures (&rest prefixes)
+  "Delete the traces whose name starts with one of PREFIXES."
   (dolist (old (directory (merge-pathnames "*.itf.json" (fixture ""))))
-    (unless (uiop:string-prefix-p "regression-" (pathname-name old))
-      (delete-file old)))
+    (when (some (lambda (prefix) (uiop:string-prefix-p prefix (pathname-name old))) prefixes)
+      (delete-file old))))
+
+(defun freeze-run-fixtures ()
+  "Rewrite the fixtures of UI-RUN-MODEL."
+  (write-golden 'ui-run-model "ui-run.qnt")
+  (delete-fixtures "link-" "scenario-" "asbuilt-")
   (flet ((sim (step seed n &rest keys)
            (result-traces (apply #'spec-protocol:simulate 'ui-run-model
                                  (append keys (list :step step :seed seed :n-traces n :max-steps 30
@@ -90,3 +96,9 @@ regression-* traces are pinned evidence of divergences; they are kept."
                      (sim nil 3 1 :invariants (list expression) :max-samples 5000)))
     (loop for (prefix . invariant) in *as-built*
           do (freeze prefix (sim "asBuiltStep" 7 1 :invariants (list invariant) :max-samples 3000)))))
+
+(defun freeze-fixtures ()
+  "Rewrite tests/fixtures: the golden files and the ITF traces the replay tests read.
+regression-* traces are pinned evidence of divergences; they are kept."
+  (freeze-run-fixtures)
+  (freeze-views-fixtures))
