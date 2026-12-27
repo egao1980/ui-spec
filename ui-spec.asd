@@ -1,5 +1,5 @@
 (defsystem "ui-spec"
-  :version "0.2.0"
+  :version "0.3.0"
   :description "A checked model of the ui-protocol run, its views and their outbox: a defspec (CLOS protocol + Quint model) with an MBT driver for the headless view"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -30,7 +30,7 @@
   :description "spec-protocol.mbt drivers replaying ui-spec traces over ui-wire: a wire view and an endpoint on a channel that can lose messages"
   :author "Nikolai Matiushev"
   :license "MIT"
-  :depends-on ("ui-spec" "ui-spec/headless" (:version "ui-wire" "0.9.0"))
+  :depends-on ("ui-spec" "ui-spec/headless" (:version "ui-wire" "0.11.0"))
   :serial t
   :pathname "wire"
   :components ((:file "package")
@@ -41,7 +41,7 @@
 
 (defsystem "ui-spec/tests"
   :depends-on ("ui-spec" "ui-spec/headless" "ui-spec/wire"
-               (:version "ui-protocol" "0.23.0") "ui-protocol/headless" (:version "ui-wire" "0.9.0")
+               (:version "ui-protocol" "0.23.0") "ui-protocol/headless" (:version "ui-wire" "0.11.0")
                (:version "spec-backend-quint" "0.3.0")
                "process-backend-uiop" "json-backend-jzon"
                (:version "rove" "0.15.1") (:version "rove-fixtures" "0.1.2"))

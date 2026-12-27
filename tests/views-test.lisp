@@ -78,8 +78,7 @@
                (ok (every (lambda (trace) (eq :ok (replay-on-views trace))) (result-traces r))
                    "ui-protocol conforms")))))
 
-(defun freeze-hunted (prefix spec faults scenarios away
-                      &key (max-steps 16) (max-samples 20000) (scenario-init "init"))
+(defun freeze-hunted (prefix spec faults scenarios away &key (max-steps 16) (max-samples 20000))
   "Freeze a trace PREFIX-scenario-<name> per entry of SCENARIOS and PREFIX-fault-<name> per
 entry of FAULTS; those in AWAY are looked for with the step AWAY-STEP."
   (flet ((hunt (kind name invariant init)
@@ -90,7 +89,7 @@ entry of FAULTS; those in AWAY are looked for with the step AWAY-STEP."
              (unless (eq :violation (result-status r))
                (error "No trace reaches the ~a ~a." kind name))
              (freeze (format nil "~a-~a-~(~a~)" prefix kind name) (result-traces r)))))
-    (loop for (name . expression) in scenarios do (hunt "scenario" name expression scenario-init))
+    (loop for (name . expression) in scenarios do (hunt "scenario" name expression "init"))
     (loop for (name . invariant) in faults do (hunt "fault" name invariant "faultyInit"))))
 
 (defun freeze-views-fixtures ()
