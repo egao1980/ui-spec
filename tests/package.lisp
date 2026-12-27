@@ -1,5 +1,6 @@
 (defpackage #:ui-spec/tests
   (:use #:cl #:rove #:ui-spec)
+  (:local-nicknames (#:views #:ui-spec.views) (#:model #:ui-spec.wire-model) (#:wired #:ui-spec.wire))
   (:import-from #:spec-protocol
                 #:find-spec #:spec-equal #:map-get #:seq-elements #:set-elements #:check-invariants
                 #:*check-invariants*
@@ -8,10 +9,11 @@
                 #:divergence-variable #:divergence-action #:divergence-expected #:divergence-actual
                 #:divergence-step-index
                 #:result-status #:result-traces #:result-passed #:result-failed #:result-errors
-                #:result-tool #:result-stdout)
-  (:import-from #:spec-backend-quint #:quint-available-p #:verify-available-p #:use-quint-backend)
+                #:result-tool #:result-stdout #:result-seed)
+  (:import-from #:spec-backend-quint #:quint-available-p #:quint-version #:use-quint-backend)
   (:import-from #:ui-spec.headless
-                #:headless-driver #:make-headless-driver #:driver-run #:driver-view #:driver-stop))
+                #:headless-driver #:make-headless-driver #:driver-run #:driver-view #:driver-stop
+                #:make-views-driver))
 (in-package #:ui-spec/tests)
 
 ;;; The contract of slice UM (cl-stack docs/capabilities/ui.md, "UM contract").
@@ -51,10 +53,34 @@
        (progn ,@body)
        (skip "quint not installed")))
 
+(defun java-major ()
+  "The major version of the JDK at JAVA_HOME, from its release file, or NIL."
+  (let* ((home (uiop:getenvp "JAVA_HOME"))
+         (release (and home (probe-file (merge-pathnames "release" (uiop:ensure-directory-pathname home))))))
+    (when release
+      (with-open-file (in release :external-format :utf-8)
+        (loop with key = "JAVA_VERSION=\""
+              for line = (read-line in nil) while line
+              when (uiop:string-prefix-p key line)
+                return (parse-integer line :start (length key) :junk-allowed t))))))
+
+(defun apalache-gap ()
+  "Why quint cannot run Apalache here, or NIL when it can. quint 0.35 brings an Apalache
+that needs Java 21, and starts it on Windows too."
+  (if (not (quint-available-p))
+      "no quint"
+      (let* ((new (uiop:version<= "0.35.0" (quint-version)))
+             (needed (if new 21 17))
+             (java (java-major)))
+        (cond ((and (uiop:os-windows-p) (not new)) "quint before 0.35 cannot start it on Windows")
+              ((null java) "JAVA_HOME names no JDK")
+              ((< java needed) (format nil "JAVA_HOME is a JDK ~d, and ~d is needed" java needed))))))
+
 (defmacro with-apalache (&body body)
-  `(if (verify-available-p)
-       (progn ,@body)
-       (skip "quint cannot run Apalache here: no quint, no JAVA_HOME (JDK >= 17), or Windows")))
+  `(let ((gap (apalache-gap)))
+     (if gap
+         (skip (format nil "quint cannot run Apalache here: ~a" gap))
+         (progn ,@body))))
 
 (defun fresh ()
   "An initialised UI-RUN-MODEL with the instance constants (views 1 and 2, history 1)."
