@@ -22,7 +22,7 @@
 
 (defsystem "ui-spec/tests"
   :depends-on ("ui-spec" "ui-spec/headless" (:version "ui-protocol" "0.4.0") "ui-protocol/headless"
-               (:version "spec-backend-quint" "0.2.1")
+               (:version "spec-backend-quint" "0.2.2")
                "process-backend-uiop" "json-backend-jzon"
                (:version "rove" "0.15.1") (:version "rove-fixtures" "0.1.2"))
   :pathname "tests"
